@@ -5,29 +5,31 @@
 ## 工作流总览
 
 ```text
-Stage 1: Matt（探索与消雾）
-  grill-me + domain-modeling + .scratch/<feature>/map.md
-  产出：已确认的决策清单（含取舍理由）、剩余 Fog、术语/ADR 核对
-
-        │ 用户确认决策清单（已有 map.md 时直接复用、只补聊 Fog）
-        ▼
+[/grill-me 或 /matt-openspec-superpowers-workflow <feature>]
+  │
+  ▼
+Stage 1: Matt（探索、断点续聊与消雾）
+  自动读取已有 .scratch/<feature>/map.md 恢复基线，只追问 Fog（推翻旧决定时保留替代理由）
+  ├── (中途暂停存盘) ──▶ 输入 checkpoint-map ──▶ 增量更新 Decisions-so-far 与 Fog 后干净退出
+  │
+  ▼ 用户确认决策清单 / 输入 continue-spec
 
 Stage 2: OpenSpec（正式规格锁死）
-  按顺序生成 proposal.md / design.md / specs/ / tasks.md
+  直接驱动 openspec CLI 按序生成 proposal.md / design.md / specs/ / tasks.md
   产出：项目唯一正式规格与任务清单（后续改动走 openspec-update-change）
-
-        │ 用户确认 tasks.md 并输入 continue-dev
-        ▼
+  │
+  ▼ 用户确认 tasks.md 并输入 continue-dev
 
 Stage 3: Superpowers（高质量施工与门禁）
-  writing-plans (docs/superpowers/plans/) → 可选 continue-plan-review
-  → 子 Agent TDD 开发 → 主 Agent 独立验证 → 双独立只读 Code Review
-
-        │ 代码/测试/规格对齐 + 自动触发术语/ADR 溯源检查
-        ▼
+  writing-plans (docs/superpowers/plans/)
+  ├── (可选审计划)   ──▶ 输入 continue-plan-review ──▶ 独立只读子 Agent 审查计划
+  ▼ 批准计划
+  子 Agent TDD 开发 → 主 Agent 独立验证 → 双独立只读 Code Review
+  │
+  ▼ 代码/测试/规格对齐 + 自动触发术语/ADR 溯源检查
 
 Stage 4: OpenSpec Archive + 长期沉淀
-  continue-archive / $openspec-archive-change → 沉淀 GLOSSARY.md / docs/adr/
+  输入 continue-archive / $openspec-archive-change → 归档并沉淀 GLOSSARY.md / docs/adr/
 ```
 
 ## 设计思考与取舍
@@ -94,6 +96,7 @@ Stage 4: OpenSpec Archive + 长期沉淀
 
 - **前置探索切换并更名为** `matt-openspec-superpowers-workflow`：Stage 1 改为 Matt 体系（`grill-me` + `domain-modeling` + `.scratch/<feature>/map.md`），移除主流程对 `docs/superpowers/specs/` 的前置要求；支持自动复用已有 `map.md` 的 `Decisions-so-far`、仅补聊 `Fog`，确认后直接进入 OpenSpec。
 - **建立自动溯源触发机制**：在 `grill-me` 与主工作流的探索收敛节点、OpenSpec 归档前节点增加自动溯源检查，并在 [项目接入说明](docs/project-setup.md) 中补充 `AGENTS.md` 与 `openspec/config.yaml`（`operations.archive.guidance`）的配置规范，实现“未立项进 `map.md` → 已立项归 `openspec/` → 归档沉淀 `GLOSSARY.md` / `docs/adr/`”的单向闭环。
+- **补齐断点续聊与全链路对称口令**：`grill-me` 与主工作流开场自动恢复既有 `.scratch/<feature>/map.md` 基线、推翻旧决定时强制保留替代理由，并新增 `checkpoint-map`（中途增量存盘退出）与 `continue-spec`（锁定探索进 OpenSpec），与 `continue-dev`、`continue-plan-review`、`continue-archive` 组成五段对称控制口令。
 
 ## 技能清单
 
