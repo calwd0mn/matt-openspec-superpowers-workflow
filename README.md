@@ -11,6 +11,7 @@
 Stage 1: Matt（探索、断点续聊与消雾）
   自动读取已有 .scratch/<feature>/map.md 恢复基线，只追问 Fog（推翻旧决定时保留替代理由）
   ├── (中途暂停存盘) ──▶ 输入 checkpoint-map ──▶ 增量更新 Decisions-so-far 与 Fog 后干净退出
+  ├── (继续消解 Fog) ──▶ 输入 continue-explore ──▶ 载入 map.md 基线，围绕剩余 Fog 继续追问
   │
   ▼ 用户确认决策清单 / 输入 continue-spec
 
