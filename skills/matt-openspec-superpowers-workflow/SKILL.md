@@ -8,10 +8,10 @@ description: Use when the user explicitly wants this workflow, wants Matt explor
 Use this standalone skill when feature delivery should follow a calm but rigorous sequence:
 
 1. Explore and converge with Matt (`grill-me`, `domain-modeling`, and `.scratch/<feature>/map.md` when configured)
-2. Lock the confirmed behavior and artifacts with OpenSpec
-3. Write the implementation plan with Superpowers and pause for human review; offer an optional independent plan review
-4. After plan approval, implement with TDD, verify, and run two independent read-only reviews; report findings and wait for the user's decision
-5. Run an automatic traceability check and archive the OpenSpec change through an explicit continuation when everything is aligned
+2. Lock the confirmed behavior with OpenSpec, review the tasks, and recommend delivery batches for user confirmation
+3. For the selected batch, write the implementation plan with Superpowers and pause for approval. Offer an optional independent plan review
+4. Implement with TDD, verify, and run two independent read-only code reviews. After review and acceptance, deliver the batch as one target-branch commit when authorized
+5. After all batches are delivered, check traceability and archive the OpenSpec change through explicit continuation
 
 This is an explicit opt-in workflow. Do not use it by default. Only use it when the user explicitly asks for it, names `$matt-openspec-superpowers-workflow` or `matt-openspec-superpowers-workflow`, or a repository policy explicitly requires it.
 
@@ -42,7 +42,8 @@ Use these inputs across the skills in each stage. The main agent passes the appl
 | --- | --- | --- |
 | Exploration and domain modeling | Relevant glossary and ADRs, existing `.scratch/<feature>/map.md` (if any), current main specs, and code as needed | Align terminology, reuse already-settled decisions and focus on remaining `Fog`, understand existing decisions and their rationale, and distinguish expected behavior from current behavior. |
 | OpenSpec proposal and updates | User-confirmed decision list (and `.scratch/<feature>/map.md` if present), current main specs, available artifacts for the change, and relevant ADRs | Identify the behavior changes, their rationale, and the affected tasks. |
-| Implementation planning and plan review | Confirmed delta specs, design and tasks for the change, and relevant code and tests | Check acceptance scenario coverage, design constraints, and whether the proposed tests can be run as described. |
+| Task review and batch recommendation | Generated task checklist, confirmed delta specs, design, and relevant main specs | Identify missing scenarios, dependencies, migration or failure paths, and acceptance evidence. Group the reviewed tasks into verifiable deliveries. |
+| Implementation planning and plan review | Confirmed delta specs, design and selected batch in the task checklist, and relevant code and tests | Check acceptance scenario coverage, design constraints, and whether the proposed tests can be run as described. |
 | TDD and code review | Approved implementation plan, specs for the change, and relevant code and tests. Both code reviews also read the same fixed difference. | Use the plan for execution order, the specs for expected behavior, and code and test results as evidence of actual behavior. |
 
 Use the glossary for domain terms, ADRs for enduring architectural decisions and their rationale, and OpenSpec for expected behavior. A confirmed delta spec governs only the main-spec clauses it explicitly changes. The rest of the main spec still applies.
@@ -77,23 +78,24 @@ When a confirmed decision affects existing OpenSpec artifacts, use `openspec-upd
    - `tasks.md`
 10. Re-check `openspec status --change "<change-name>" --json` until all required artifacts are ready.
 11. Stop OpenSpec apply-style execution.
-12. Summarize the generated OpenSpec tasks.
-13. By default, ask the user to confirm the OpenSpec task checklist before implementation planning starts.
-14. After the user confirms `tasks.md`, pause again and ask whether to continue execution development.
-15. Accept `continue-dev` as the primary continuation command for that handoff.
+12. Review `tasks.md` against the confirmed delta specs, design, and applicable main specs. Check scenario coverage, affected callers, migration and failure paths where applicable, dependency order, and verifiable completion criteria. Report actionable gaps. Correct the checklist before recommending batches, following Decision capture and feedback when a correction changes confirmed artifacts.
+13. Recommend delivery batches from the reviewed checklist. For each batch, identify its ID, task IDs, observable outcome, prerequisite batches, and acceptance checks. Keep implementation, regression tests, and review fixes for the same outcome together. Use one batch when the change has a single verifiable outcome.
+14. Ask the user to confirm the reviewed task checklist and batch boundaries together. Record the confirmed grouping in `tasks.md` and pause for the user's choice to start development.
+15. Accept `continue-dev` to start the next pending batch in the confirmed order whose prerequisites have been delivered. Accept `continue-dev <batch-id>` to select a specific eligible batch. If the requested batch is blocked, identify the unmet prerequisite and pause.
 16. Do not route the confirmed handoff through OpenSpec apply.
-17. When execution development begins, record the starting commit. Create `feat/<change-name>` automatically; when resuming the same change, reuse its branch. Inspect existing worktree changes before branch or worktree operations; distinguish inputs needed for this change from other user changes, and do not overwrite, discard, or misattribute them.
+17. Inspect existing worktree changes before branch or worktree operations and preserve unrelated changes. For a new batch, branch from the latest target-branch commit, follow repository naming conventions (for example, `feat/<change-name>-<batch-id>`), and record the batch ID, branch, and starting commit. When resuming an in-progress batch, reuse its branch and recorded baseline.
 18. Prefer a repo-local worktree when the task is non-trivial or risky (or `Workspace: "share"` on the development subagent in Antigravity); preserve existing worktree changes and ensure the confirmed OpenSpec files and other necessary inputs are available in the worktree.
-19. The main agent uses `superpowers:writing-plans` (or `writing-plans`) to write the implementation plan to `docs/superpowers/plans/YYYY-MM-DD-<topic>.md`, using the confirmed OpenSpec specifications and `tasks.md` as constraints and checklist input. List the files involved, test commands, and expected results.
+19. The main agent uses `superpowers:writing-plans` (or `writing-plans`) to write the implementation plan to `docs/superpowers/plans/YYYY-MM-DD-<topic>.md`, scoped to the selected batch and grounded in the confirmed OpenSpec specifications and `tasks.md`. List the files involved, test commands, and expected results.
 20. After writing the plan, pause for human review and explicit approval before development. At this pause, accept `continue-plan-review` to dispatch an independent read-only plan review subagent (Codex: `gpt-6.2-sol` with reasoning effort `high`; Antigravity: `invoke_subagent` with `TypeName: "research"`, `Model: "inherit"`). Review the plan against the confirmed OpenSpec specifications and `tasks.md`, report findings, and remain paused for the user's decision and explicit plan approval. The review command itself does not approve the plan.
 21. After explicit plan approval, dispatch a development subagent (Codex: `gpt-6.1-terra` with reasoning effort `high`; Antigravity: `invoke_subagent` with `TypeName: "self"`, `Model: "inherit"`). It follows `superpowers:test-driven-development` (`test-driven-development`): for each behavior, run a test and confirm it fails for the expected reason, write the minimum implementation, run it green, and refactor. Record evidence of the expected failure and subsequent pass.
-22. After development, the main agent independently runs fresh verification commands and records their results.
-23. Automatically run two independent read-only reviews of the same fixed difference from the recorded starting commit, including the change's uncommitted work. Fix and identify the review snapshot before dispatch; exclude unrelated pre-existing changes. Use the host's read-only reviewer configuration (Codex: `gpt-6.2-sol` with reasoning effort `high`; Antigravity: `invoke_subagent` with `TypeName: "research"`, `Model: "inherit"`):
+22. After development, the main agent independently runs the batch's acceptance checks and records fresh results.
+23. Automatically run two independent read-only reviews of the same fixed batch diff from the recorded starting commit, including the batch's uncommitted work. Fix and identify the review snapshot before dispatch; exclude unrelated pre-existing changes. Use the host's read-only reviewer configuration (Codex: `gpt-6.2-sol` with reasoning effort `high`; Antigravity: `invoke_subagent` with `TypeName: "research"`, `Model: "inherit"`):
    - One reviewer uses the project-level review skill; if none exists, it reviews against project instructions and specifications.
    - The other uses Codex native review when running in Codex, or an independent read-only review subagent with the same configuration when native review is unavailable (including Antigravity), focusing on general defects, edge cases, and spec conformance. Report the actual review entry point and disclose any fallback.
 24. Consolidate and deduplicate both reviews' findings; report blockers, verification results, and review gaps. Then pause for the user to decide whether to fix them.
-25. Once review passes and code, tests, and specifications are aligned, run an automatic traceability check before archiving: inspect whether the change introduced new shared domain terms or consequential, hard-to-reverse architectural decisions with real trade-offs; if so, list the candidates and ask whether to capture them in the glossary or `docs/adr/` (linking the change without duplicating its design or task list). Then pause for explicit archive continuation. Accept `continue-archive` and `$openspec-archive-change` as archive entry points.
-26. If `.superpowers-memory/` exists, update `CURRENT_STATE.md` and add a short session journal entry.
+25. After the user resolves review findings and the batch meets its acceptance checks, record the outcome in the checklist. With authorization and under repository rules, squash the batch into one commit on the target branch and retain the batch branch and its original commits. Report the delivery commit or the pending merge status. If batches remain, pause for `continue-dev`; start the next batch from the updated target branch once its prerequisites have landed.
+26. After all batches have been delivered and code, tests, and specifications are aligned, run an automatic traceability check before archiving: inspect whether the change introduced new shared domain terms or consequential, hard-to-reverse architectural decisions with real trade-offs; if so, list the candidates and ask whether to capture them in the glossary or `docs/adr/` (linking the change without duplicating its design or task list). Then pause for explicit archive continuation. Accept `continue-archive` and `$openspec-archive-change` as archive entry points.
+27. If `.superpowers-memory/` exists, update `CURRENT_STATE.md` and add a short session journal entry.
 
 ## Guardrails
 
@@ -108,17 +110,11 @@ When a confirmed decision affects existing OpenSpec artifacts, use `openspec-upd
 - Do not start implementation before the decision list and required OpenSpec artifacts are approved.
 - Do not start coding until required OpenSpec artifacts are complete.
 - Do not use OpenSpec apply as the implementation stage for this workflow.
-- After OpenSpec `tasks.md` is complete, stop OpenSpec apply-style execution, summarize the generated tasks, and by default ask the user to confirm the OpenSpec task checklist before handing off to Superpowers execution.
-- Do not stop after OpenSpec artifacts with a readiness message such as "run apply", "/opsx:apply", or "let me start implementation".
-- Do not resume through OpenSpec apply after `tasks.md` is confirmed; the only allowed next-step prompt is whether to continue execution development.
-- After the user confirms or revises the generated tasks on a follow-up turn, treat that turn as the continuation of this workflow, keep the workflow active, and ask whether to continue execution development.
-- Do not continue directly into Superpowers execution after OpenSpec artifacts until the user has explicitly confirmed the generated `tasks.md` and chosen execution development as the next step.
+- Review the task checklist and obtain confirmation of the checklist and recommended batches before accepting `continue-dev` for a batch. Route the selected batch through Superpowers planning.
 - Pause after writing the implementation plan for human review and explicit approval before development. Accept `continue-plan-review` for an independent read-only plan review subagent (per the runtime adaptation mapping); reporting its findings does not substitute for approval.
 - After the main agent verifies development, automatically run both independent read-only reviews against the same fixed difference, then report their findings and pause for the user's fix decision.
-- Accept `continue-dev` for the post-task execution handoff.
 - Require explicit `continue-archive` or `$openspec-archive-change` before archiving an aligned, reviewed change.
 - Keep the workflow paused after reporting review findings until the user decides whether to fix them; do not silently archive.
-- Preserve pre-existing worktree changes and reuse the change branch on continuation; record the starting commit before development.
 - Do not report success without fresh verification evidence.
 - Before approving the plan, proceeding with affected development or review, or archiving, reconcile confirmed decisions with affected OpenSpec artifacts, the plan, and relevant domain documents using Decision capture and feedback.
 - Do not archive the change until code, tests, and specs are aligned.

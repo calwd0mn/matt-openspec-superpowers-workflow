@@ -16,17 +16,20 @@ Stage 1: Matt（探索、断点续聊与消雾）
 
 Stage 2: OpenSpec（正式规格锁死）
   直接驱动 openspec CLI 按序生成 proposal.md / design.md / specs/ / tasks.md
-  产出：项目唯一正式规格与任务清单（后续改动走 openspec-update-change）
+  评审 tasks.md 的规格覆盖、依赖顺序与验收证据，修正后推荐交付批次
   │
-  ▼ 用户确认 tasks.md 并输入 continue-dev
+  ▼ 用户确认任务与批次，输入 continue-dev 或 continue-dev <批次 ID>
 
-Stage 3: Superpowers（高质量施工与门禁）
+Stage 3: Superpowers（逐批开发、验证与交付）
+  新批次从最新目标分支开分支，同批续作复用批次分支
   writing-plans (docs/superpowers/plans/)
   ├── (可选审计划)   ──▶ 输入 continue-plan-review ──▶ 独立只读子 Agent 审查计划
   ▼ 批准计划
-  子 Agent TDD 开发 → 主 Agent 独立验证 → 双独立只读 Code Review
+  子 Agent TDD 开发 → 主 Agent 独立验证 → 双独立只读 Code Review → 用户决定如何处理问题
+  验收通过并获授权后，逐批 squash 合入，保留批次分支上的小提交
+  ├── (还有批次) ──▶ 输入 continue-dev，从更新后的目标分支启动下一批
   │
-  ▼ 代码/测试/规格对齐 + 自动触发术语/ADR 溯源检查
+  ▼ 所有批次已交付，代码、测试与规格对齐，检查术语和 ADR 溯源
 
 Stage 4: OpenSpec Archive + 长期沉淀
   输入 continue-archive / $openspec-archive-change → 归档并沉淀 GLOSSARY.md / docs/adr/
