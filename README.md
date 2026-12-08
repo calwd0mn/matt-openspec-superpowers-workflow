@@ -17,23 +17,26 @@ Stage 1: Matt（探索、断点续聊与消雾）
 
 Stage 2: OpenSpec（正式规格锁死）
   直接驱动 openspec CLI 按序生成 proposal.md / design.md / specs/ / tasks.md
-  评审 tasks.md 的规格覆盖、依赖顺序与验收证据，修正后推荐交付批次
+  评审 tasks.md 的规格覆盖、依赖顺序与验收证据，按 Smart Zone 工作量预算（2–3 任务甜点、垂直切片优先、L 批强制预警）推荐交付批次
   │
-  ▼ 用户确认任务与批次，输入 continue-dev 或 continue-dev <批次 ID>
+  ▼ 用户确认任务与批次，输入 continue-dev / continue-dev <批次 ID>（交互模式）或 auto-dev [批次 ID] / auto-dev --all（自动模式）
 
 Stage 3: Superpowers（逐批开发、验证与交付）
-  新批次从最新目标分支开分支，同批续作复用批次分支
+  新批次从最新目标分支开分支（auto-dev --all 使用独立集成总分支 feat/<change-name>，不触碰目标分支），同批续作复用批次分支
   writing-plans (docs/superpowers/plans/)
-  ├── (可选审计划)   ──▶ 输入 continue-plan-review ──▶ 独立只读子 Agent 审查计划
-  ▼ 批准计划
-  子 Agent TDD 开发 → 主 Agent 独立验证 → 双独立只读 Code Review → 用户决定如何处理问题
-  验收通过并获授权后，逐批 squash 合入，保留批次分支上的小提交
-  ├── (还有批次) ──▶ 输入 continue-dev，从更新后的目标分支启动下一批
+  ├── (交互模式可选审计划) ──▶ 输入 continue-plan-review ──▶ 独立只读子 Agent 审查计划后暂停审批
+  ├── (auto-dev 自动门禁)  ──▶ 强制自动 Plan Review（最多自动修订 1 轮）──▶ 通过即自动进 TDD
+  ▼ 计划放行
+  子 Agent TDD 开发 → 主 Agent 独立验证 (verification-before-completion) → 固定 diff 快照双独立只读 Code Review
+  ├── (交互模式)           ──▶ 暂停由用户决策并完成 TDD 修复闭环，验收通过获授权后逐批 squash 合入目标分支
+  ├── (auto-dev 单批)      ──▶ Blocker/High 自动 TDD 修复与复验（上限 2 轮），停在合并前终审（ready-to-merge）
+  └── (auto-dev --all)     ──▶ 每批清零 Blocker 后自动 squash 进集成总分支 feat/<change-name>，全部完成后停在 Stage 4 前（遇熔断即停）
+  ├── (交互模式还有批次)   ──▶ 输入 continue-dev，从更新后的目标分支启动下一批
   │
   ▼ 所有批次已交付，代码、测试与规格对齐，检查术语和 ADR 溯源
 
 Stage 4: OpenSpec Archive + 长期沉淀
-  输入 continue-archive / $openspec-archive-change → 归档并沉淀 GLOSSARY.md / docs/adr/
+  输入 continue-archive / $openspec-archive-change → 归档（支持无技能时 OpenSpec CLI 兜底）并沉淀 GLOSSARY.md / docs/adr/
 ```
 
 ## 设计思考与取舍
@@ -100,14 +103,24 @@ Stage 4: OpenSpec Archive + 长期沉淀
 
 - **前置探索切换并更名为** `matt-openspec-superpowers-workflow`：Stage 1 改为 Matt 体系（`grill-me` + `domain-modeling` + `.scratch/<feature>/map.md`），移除主流程对 `docs/superpowers/specs/` 的前置要求；支持自动复用已有 `map.md` 的 `Decisions-so-far`、仅补聊 `Fog`，确认后直接进入 OpenSpec。
 - **建立自动溯源触发机制**：在 `grill-me` 与主工作流的探索收敛节点、OpenSpec 归档前节点增加自动溯源检查，并在 [项目接入说明](docs/project-setup.md) 中补充 `AGENTS.md` 与 `openspec/config.yaml`（`operations.archive.guidance`）的配置规范，实现“未立项进 `map.md` → 已立项归 `openspec/` → 归档沉淀 `GLOSSARY.md` / `docs/adr/`”的单向闭环。
-- **补齐断点续聊与全链路对称口令**：`grill-me` 与主工作流开场自动恢复既有 `.scratch/<feature>/map.md` 基线、推翻旧决定时强制保留替代理由，并新增 `checkpoint-map`（中途增量存盘退出）与 `continue-spec`（锁定探索进 OpenSpec），与 `continue-dev`、`continue-plan-review`、`continue-archive` 组成五段对称控制口令。
+- **补齐断点续聊与全链路对称口令**：`grill-me` 与主工作流开场自动恢复既有 `.scratch/<feature>/map.md` 基线、推翻旧决定时强制保留替代理由，并新增 `checkpoint-map`（中途增量存盘退出）、`continue-explore`（从探索地图继续消雾）与 `continue-spec`（锁定探索进 OpenSpec），与 `continue-dev`、`continue-plan-review`、`continue-archive` 组成六段对称控制口令。
+
+### v3（2026-12-03）：子技能冲突治理、双宿主落地补齐与结构重构
+
+- **封堵子技能路由与落盘冲突**：显式覆盖 `writing-plans` 的 `Execution Handoff` 路由劫持与 `domain-modeling` 的 `CONTEXT.md` 默认路径/即时静默写入行为，并让 `openspec-update-change` 在主工作流内回流控制权而非推荐被禁用的 `openspec-apply-change`。
+- **补齐 Antigravity 宿主断层**：主 Agent 在双路只读审查前显式固定并传递 diff 快照（适配无 shell 的 `research` 只读子 Agent）；明确 `TDD Worker` 默认 `Workspace="inherit"` 与 `share` 隔离合回契约；Stage 4 在缺少 `openspec-archive-change` 时提供 `openspec` CLI 归档兜底。
+- **完善跨会话状态与修复闭环**：`tasks.md` 固化跨会话批次状态表（`Batch ID / Branch / Base Commit / Plan Path / Delivery Commit` 与细粒度可续跑子状态）；补齐代码审查后的 TDD 回归修复、主 Agent `verification-before-completion` 复验及高危改动复审闭环；将控制口令写入技能 `description` 提升跨会话接力命中率。
+- **新增 Stage 3 一键自动化开发口令（`auto-dev` / `auto-dev --all`）**：严格限定在已确认 Stage 2 规格后的 Stage 3 区间运行；以强制 `Plan Reviewer` 门禁（最多自动修订 1 轮）+ 双路 Review Blocker/High 自动 TDD 修复（上限 2 轮）替代中间人工停顿，并设 5 条硬熔断器；`auto-dev` 默认停在合并前终审，`auto-dev --all` 将各批 squash 进集成总分支 `feat/<change-name>` 而不触碰 `main`，全批完成后停在 Stage 4 归档前。
+- **补齐批次工作量预算、薄施工图与 Worker 四态分诊**：融合 GSD `2–3` 任务 Smart Zone 预算（软上限 `4` 任务 / `8` 文件、高风险任务加权、`L` 批强制告警并给拆法）、Matt 垂直切片（曳光弹）优先拆分策略、`writing-plans` 薄施工图约定（锁文件与接口边界、把真实编码权还给 TDD）以及 Superpowers `DONE / DONE_WITH_CONCERNS / NEEDS_CONTEXT / BLOCKED` 四态分诊，防止单批过载与上下文退化。
+- **支持混合双模型执行拓扑（形态 A：Gemini 方案 → Codex 执行 → Gemini 审查）**：在主工作流内以执行后端方式嵌入 Hybrid 模式——Antigravity（Gemini）默认统筹 Stage 1/2、薄施工图、`Plan Reviewer`、独立验收与双路只读审查，Step 3.4 `TDD Worker` 与 Step 3.8 回归修复通过 `scripts/invoke-codex-worker.ps1` 非交互式调度 `codex exec`（`gpt-6.2-sol`，`model_reasoning_effort="high"`，自动探测 `PATH`、Codex Desktop 或 VS Code 扩展自带的 `codex.exe`）；需要切回纯 Antigravity 单路时可在 `continue-dev` / `auto-dev` / `auto-dev --all` 后附加 `--native`；同时将 Codex 宿主下的 `TDD Worker` 编程模型一并升级为 `gpt-6.2-sol`。
+- **结构去重与同步脚本加固**：将 Stage 1 探索协议与 `.scratch/<feature>/map.md` 最小模板收口到 `grill-me` 单一事实源；主工作流重构为“口令路由表 + 角色槽位映射表 + 分 Stage 结构”；`scripts/sync.ps1` 升级为镜像同步 + 文件集合/SHA256 双重校验并自动清理已移除的旧技能目录。
 
 ## 技能清单
 
 | 技能 | 用途 |
 | --- | --- |
-| `matt-openspec-superpowers-workflow` | 串起 Matt 探索、OpenSpec 规格、Superpowers 施工审查与归档溯源，管理输入来源、人工确认和决策回流 |
-| `grill-me` | 按轮追问并维护累计决策清单，收敛时自动检查探索地图与领域溯源 |
-| `openspec-update-change` | 将已确认决定落实到已有 OpenSpec 规划产物，并检查覆盖与一致性 |
+| `matt-openspec-superpowers-workflow` | 串起 Matt 探索、OpenSpec 规格、Superpowers 施工审查与归档溯源，管理口令路由、子技能边界、跨会话状态与决策回流 |
+| `grill-me` | Stage 1 探索协议唯一事实源：按轮追问、维护 `map.md` 最小模板与累计决策清单，收敛时自动检查探索地图与领域溯源 |
+| `openspec-update-change` | 将已确认决定落实到已有 OpenSpec 规划产物，支持工作流感知路由，并检查覆盖与一致性 |
 
-在 `skills/<name>/SKILL.md` 修改源文件，再按[项目接入说明](docs/project-setup.md)同步到 Codex。上游工具与技能版本见[依赖清单](docs/dependencies.md)。
+在 `skills/<name>/SKILL.md` 修改源文件，再按[项目接入说明](docs/project-setup.md)同步到 Codex 与 Antigravity。上游工具与技能版本见[依赖清单](docs/dependencies.md)。

@@ -92,8 +92,10 @@ This workflow revises artifacts that already exist; it never creates missing one
 
 6. **Point to the next step (guidance only - NEVER act on it)**
    - Artifacts with empty `existingOutputPaths` and status `ready` or `blocked` -> run `openspec status --change "<name>" --json` for the next artifact and point the user to `openspec instructions "<artifact-id>" --change "<name>" --json` for how to create it.
-   - Change already implemented (tasks checked off / already applied) -> the code may no longer match the revised plan; suggest `$openspec-apply-change (Codex) or /openspec-apply-change (other agents)` to carry the delta into code.
-   - Everything done and implemented -> suggest `$openspec-archive-change (Codex) or /openspec-archive-change (other agents)`.
+   - Change already implemented (tasks checked off / already applied) -> the code may no longer match the revised plan:
+     - When invoked inside `matt-openspec-superpowers-workflow`, do **not** suggest `openspec-apply-change`; return control to the workflow's Decision capture and feedback / batch planning and TDD execution flow.
+     - When used standalone outside that workflow, suggest `$openspec-apply-change (Codex) or /openspec-apply-change (other agents)` to carry the delta into code.
+   - Everything done and implemented -> suggest `continue-archive` (inside `matt-openspec-superpowers-workflow`) or `$openspec-archive-change (Codex) or /openspec-archive-change (other agents)`.
 
 **Output**
 
@@ -105,7 +107,7 @@ After each invocation, show:
 - Where the change stands and the recommended next command
 
 **Guardrails**
-- Planning artifacts only - NEVER edit implementation code. If the revised plan implies code changes, stop and point to `$openspec-apply-change (Codex) or /openspec-apply-change (other agents)`.
+- Planning artifacts only - NEVER edit implementation code. If the revised plan implies code changes, stop and return control to `matt-openspec-superpowers-workflow` (when active) or point to `$openspec-apply-change (Codex) or /openspec-apply-change (other agents)` (when standalone).
 - Use the artifact ids and paths reported by `openspec status`; never branch on hardcoded artifact names.
 - Edit only the concrete files in `existingOutputPaths`, plus any confirmed concrete path allowed under a partly populated glob artifact (step 4); never write to a glob `resolvedOutputPath`.
 - Do not advance the build frontier: if an artifact has empty `existingOutputPaths` and status `ready` or `blocked`, creating them is a separate step, outside this workflow. Leave `skipped` artifacts untouched. The only new-file scope is a confirmed concrete path under a glob artifact whose `existingOutputPaths` is non-empty.
