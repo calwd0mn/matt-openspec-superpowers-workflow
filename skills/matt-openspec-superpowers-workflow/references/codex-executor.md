@@ -22,6 +22,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass `
   2. Latest Codex Desktop bundled binary (`%LOCALAPPDATA%\OpenAI\Codex\bin\*\codex.exe`).
   3. Latest VS Code Codex extension binary (`%USERPROFILE%\.vscode\extensions\openai.chatgpt-*\bin\windows-x86_64\codex.exe`).
 - **Prompt delivery**: Always write the task brief to a temporary UTF-8 prompt file (e.g., `.scratch/<feature>/codex-worker-prompt.md` or `$env:TEMP`) and pass `-PromptFile`, which pipes stdin (`-`) into `codex exec` to prevent Windows command-line escaping corruption.
+- **Sandbox & approval mapping**: `codex exec --approve-for-me` already runs under `workspace-write` and conflicts with `-s/--sandbox`; therefore `invoke-codex-worker.ps1` passes `--approve-for-me` when `-Sandbox workspace-write` (default), and passes `-s <mode>` without `--approve-for-me` for other sandbox modes.
 - **Extra writable dirs**: Only pass `-AddDir` if the worker legitimately needs write access outside the working directory (do **not** grant write access to external OpenSpec stores during Stage 3 TDD).
 
 ## 2. Mandatory Worker Prompt Contract

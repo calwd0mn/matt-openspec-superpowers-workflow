@@ -82,10 +82,16 @@ $argsList = @(
   "exec",
   "-m", $Model,
   "-c", "model_reasoning_effort=`"$ReasoningEffort`"",
-  "-s", $Sandbox,
-  "--approve-for-me",
   "-C", $resolvedWorkDir
 )
+
+# In codex-cli, --approve-for-me already uses the workspace-write sandbox and
+# cannot be combined with -s/--sandbox.
+if ($Sandbox -eq "workspace-write") {
+  $argsList += "--approve-for-me"
+} else {
+  $argsList += @("-s", $Sandbox)
+}
 
 if ($Ephemeral) {
   $argsList += "--ephemeral"
